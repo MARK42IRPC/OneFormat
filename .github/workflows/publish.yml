@@ -22,3 +22,4 @@ jobs:
           set -eu
           sha256sum -c SHA256SUMS.txt
           gh release create v0.3.0 --verify-tag --title '一键格式 OneFormat v0.3.0 · Windows 离线版' --notes-file RELEASE.md OneFormat-0.3.0-x64-Offline.exe OneFormat-Promo.mp4 OneFormat-Promo.html SHA256SUMS.txt
+# Preserve original HTML byte sequence for SHA-256 verification.
