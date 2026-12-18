@@ -25,3 +25,7 @@ Windows x64、VS 2022 Community（C++ 桌面开发）、Windows SDK、PowerShell
 ## 第三方组件
 
 安装器包含来自 [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) 的未修改 FFmpeg、FFprobe（2026-05-25-git-34dfa8bf2b-full_build，GPL v3）。[FFmpeg 对应提交](https://github.com/FFmpeg/FFmpeg/commit/34dfa8bf2b) · [该提交源码下载](https://github.com/FFmpeg/FFmpeg/archive/34dfa8bf2b.tar.gz) · [构建信息及外部组件列表](third-party/FFmpeg-build.txt) · [GPL v3](third-party/FFmpeg-LICENSE.txt)。
+
+## 一分钟演示
+
+[宣传片 MP4](https://github.com/MARK42IRPC/OneFormat/releases/download/v0.3.0/OneFormat-Promo.mp4) · [HTML 动画源码](promo/index.html)（下载后离线打开）。演示为动画示意，非系统录屏。
