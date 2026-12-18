@@ -1,5 +1,5 @@
 $ErrorActionPreference='Stop'
-$exe=Join-Path $PSScriptRoot 'dist\OneFormat-0.3.0-x64-Offline.exe'
+$exe=Join-Path $PSScriptRoot 'dist\OneFormat-0.3.1-x64-Offline.exe'
 $dir=Join-Path $PSScriptRoot ('tests\offline-'+[guid]::NewGuid().ToString('N'))
 $engine=Split-Path (Get-Command ffmpeg.exe).Source
 function Unpack {

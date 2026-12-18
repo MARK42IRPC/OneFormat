@@ -1,4 +1,4 @@
-﻿#define Ver "0.3.0"
+#define Ver "0.3.1"
 #define Engine GetEnv("ONEFORMAT_ENGINE")
 [Setup]
 AppId=OneFormat.Desktop

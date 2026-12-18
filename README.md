@@ -2,7 +2,9 @@
 
 在 Windows 资源管理器里转换图片、视频和音频。不必把文件传到云端，结果保存在原目录，重名自动编号。
 
-**[下载 Windows x64 离线安装包](https://github.com/MARK42IRPC/OneFormat/releases/download/v0.3.0/OneFormat-0.3.0-x64-Offline.exe)** · [发行说明](https://github.com/MARK42IRPC/OneFormat/releases/tag/v0.3.0)
+**[下载 Windows x64 离线安装包](https://github.com/MARK42IRPC/OneFormat/releases/download/v0.3.1/OneFormat-0.3.1-x64-Offline.exe)** · [发行说明](https://github.com/MARK42IRPC/OneFormat/releases/tag/v0.3.1)
+
+**0.3.1** 新增 AVIF 输入，支持多重后缀、错误后缀和无扩展名的常见图片。优先判断本地文件签名，再参考扩展名；转换前由 FFprobe 验证媒体流，图片须有有效尺寸。HEIC/HEIF 解码能力取决于具体文件，不能保证所有编码可用。
 
 ## 使用
 

@@ -10,12 +10,8 @@ namespace fs=std::filesystem;
 using std::to_wstring;
 using Files=std::vector<S>;
 const Files images{L"jpg",L"png",L"webp",L"bmp"}, videos{L"mp4",L"mkv",L"mov",L"webm"}, audio{L"mp3",L"m4a",L"wav",L"flac",L"opus"};
-int kind(S ext){
- for(auto& c:ext)c=towlower(c);
- for(auto [list,k]:{std::pair{L" jpg jpeg png webp bmp tif tiff ",1},{L" mp4 mkv mov webm avi flv wmv ts m4v ",2},{L" mp3 m4a wav flac opus ogg aac wma ape ",3}})
-  if(!ext.empty() && S(list).find(L" "+ext+L" ")!=S::npos)return k;
- return 0;
-}
+#include "media.h"
+int kind(const S& ext){return media::extension(L"."+ext);}
 struct Job {
  Files paths,targets; Options o; std::atomic_bool cancel=false; std::thread worker;
  S errors; int failed=0;
@@ -87,15 +83,17 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,PWSTR,int){
  INITCOMMONCONTROLSEX ic{sizeof(ic),ICC_PROGRESS_CLASS};InitCommonControlsEx(&ic);
  int n;auto args=CommandLineToArgvW(GetCommandLine(),&n);Job j;S target=L"advanced";
  if(n==1){
-  std::vector<wchar_t> buf(65536);OPENFILENAME of{sizeof(of)};of.lpstrFilter=L"图片、视频或音频\0*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.tif;*.tiff;*.mp4;*.mkv;*.mov;*.avi;*.webm;*.flv;*.wmv;*.ts;*.m4v;*.mp3;*.wav;*.flac;*.opus;*.aac;*.ogg;*.m4a;*.ape;*.wma\0";
+  std::vector<wchar_t> buf(65536);OPENFILENAME of{sizeof(of)};of.lpstrFilter=L"自动识别格式（所有文件）\0*.*\0图片、视频或音频\0*.avif;*.heic;*.heif;*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.tif;*.tiff;*.mp4;*.mkv;*.mov;*.avi;*.webm;*.flv;*.wmv;*.ts;*.m4v;*.mp3;*.wav;*.flac;*.opus;*.aac;*.ogg;*.m4a;*.ape;*.wma\0";
   of.lpstrFile=buf.data();of.nMaxFile=(DWORD)buf.size();of.Flags=OFN_EXPLORER|OFN_ALLOWMULTISELECT|OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR;
   if(!GetOpenFileName(&of))return 0;S base=buf.data();auto p=buf.data()+base.size()+1;
   if(!*p)j.paths.push_back(base);else while(*p){j.paths.push_back((fs::path(base)/p).wstring());p+=wcslen(p)+1;}
- }else if(n>=4){target=args[1];j.o.quality=_wtoi(args[2]);for(int i=3;i<n;i++)j.paths.emplace_back(args[i]);}
+ }else if(n>=4 && (S(args[1])==L"advanced"||kind(args[1])) && wcsspn(args[2],L"0123456789")==wcslen(args[2])){target=args[1];j.o.quality=_wtoi(args[2]);for(int i=3;i<n;i++)j.paths.emplace_back(args[i]);}
  else for(int i=1;i<n;i++)j.paths.emplace_back(args[i]);
  LocalFree(args);
- int type=0;for(auto& path:j.paths){S e=fs::path(path).extension().wstring();int k=e.empty()?0:kind(e.substr(1));
-  if(!k)return error(L"不支持的文件："+path);
+ int type=0;for(auto& path:j.paths){std::error_code ec;auto full=fs::absolute(path,ec);
+  if(ec)return error(L"无法解析文件路径："+path);
+  int k=media::classifyPath(full.c_str());
+  if(!k)return error(L"未能确认媒体类型，请检查文件内容是否完整："+path);
   if(type&&type!=k){if(type==1||k==1)return error(L"请将图片与音视频分开选择。");type=3;}else type=k;
  }
  if(type==1)j.targets=images;else{if(type==2)j.targets=videos;j.targets.insert(j.targets.end(),audio.begin(),audio.end());}

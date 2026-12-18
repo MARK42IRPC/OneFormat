@@ -16,6 +16,7 @@
 #include <vector>
 #include <memory>
 #include <initializer_list>
+#include "media.h"
 #pragma comment(lib,"shell32.lib")
 #pragma comment(lib,"ole32.lib")
 #pragma comment(lib,"uuid.lib")
@@ -38,17 +39,9 @@ bool attach(HMENU parent,Popup& child,const wchar_t* title){
     if(!child || !AppendMenuW(parent,MF_POPUP,reinterpret_cast<UINT_PTR>(child.get()),title)) return false;
     child.release(); return true;
 }
-enum Kind {none,image,video,audio};
-Kind classify(wstring_view file){
-    auto dot=file.find_last_of(L'.');
-    if(dot==file.npos || file.size()-dot>5) return none;
-    auto ext=wstring(file.substr(dot+1));
-    for(auto& c:ext) if(c>=L'A' && c<=L'Z') c+=32;
-    for(auto s:{L"jpg",L"jpeg",L"png",L"webp",L"bmp",L"tif",L"tiff"}) if(ext==s)return image;
-    for(auto s:{L"mp4",L"mkv",L"mov",L"webm",L"avi",L"flv",L"wmv",L"ts",L"m4v"}) if(ext==s)return video;
-    for(auto s:{L"mp3",L"m4a",L"wav",L"flac",L"opus",L"ogg",L"aac",L"wma",L"ape"}) if(ext==s)return audio;
-    return none;
-}
+using Kind=media::Type;
+constexpr auto none=media::unknown,image=media::image,video=media::video,audio=media::audio;
+Kind classify(const std::wstring& file){return media::classifyPath(file.c_str());}
 struct Handler final:IShellExtInit,IContextMenu,Lifetime {
     atomic<ULONG> refs{1};
     Kind type=none;

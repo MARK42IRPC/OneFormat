@@ -1,4 +1,5 @@
-﻿#include "api.h"
+#include "api.h"
+#include "media.h"
 #include <algorithm>
 #include <filesystem>
 #include <cmath>
@@ -92,12 +93,24 @@ S run(const S& exe,const S& args,std::atomic_bool& stop,std::string& text,
 }
 // Exclude playlists, concat scripts and network protocols for both passes.
 const S inputFlags=L" -protocol_whitelist file -format_whitelist mov,matroska,avi,flv,asf,mpegts,mpeg,mpegvideo,h264,hevc,mp3,aac,wav,flac,ogg,ape,aiff,ac3,opus,png_pipe,jpeg_pipe,bmp_pipe,webp_pipe,tiff_pipe,gif,ico,image2,image2pipe,apng";
+S optionsFor(const S& path){
+    auto hint=media::inspect(path.c_str());
+    return hint.demux?inputFlags+L" -f "+hint.demux:inputFlags;
+}
 struct Media { bool video=false,audio=false; double seconds=0; };
 S probe(const S& path,std::atomic_bool& stop,Media& media){
     std::string out;
-    S err=run(tool(L"ffprobe.exe"),L"-v error"+inputFlags+L" -show_entries stream=codec_type:format=duration -of default=nw=1 -i \""+path+L"\"",stop,out);
+    S err=run(tool(L"ffprobe.exe"),L"-v error"+optionsFor(path)+L" -show_entries stream=codec_type,width,height:format=duration -of default=nw=1 -i \""+path+L"\"",stop,out);
     if(!err.empty()) return err;
-    media.video=out.find("codec_type=video")!=std::string::npos;
+    auto positive=[&](const char* field){
+        size_t pos=0;
+        while((pos=out.find(field,pos))!=std::string::npos){
+            pos+=std::strlen(field);
+            if(std::strtol(out.c_str()+pos,nullptr,10)>0)return true;
+        }
+        return false;
+    };
+    media.video=out.find("codec_type=video")!=std::string::npos&&positive("width=")&&positive("height=");
     media.audio=out.find("codec_type=audio")!=std::string::npos;
     auto pos=out.find("duration=");
     if(pos!=std::string::npos) media.seconds=std::strtod(out.c_str()+pos+9,nullptr);
@@ -128,7 +141,7 @@ S convert(const S& path,const Options& o,std::atomic_bool& cancel,std::function<
     if(!audio && !source.video) return L"没有可用画面";
     int q=o.quality>=100?0:o.quality>=90?1:o.quality>=75?2:o.quality>=50?3:4;
     constexpr int crf[]={16,19,23,28,35},kbps[]={320,256,192,128,64},jpeg[]={2,3,5,10,18};
-    S args=L"-v error -xerror -nostdin -n -nostats -progress pipe:1"+inputFlags+L" -i \""+p+L"\" -sn -dn";
+    S args=L"-v error -xerror -nostdin -n -nostats -progress pipe:1"+optionsFor(p)+L" -i \""+p+L"\" -sn -dn";
     if(image){
         args+=L" -map 0:v:0 -frames:v 1 -an -f image2 -update 1";
         if(f==L"jpg") args+=L" -c:v mjpeg -q:v "+to_wstring(jpeg[q]);
