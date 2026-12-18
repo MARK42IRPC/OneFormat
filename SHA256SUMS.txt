@@ -1,3 +1,3 @@
-87fe74029f8705a531da17a33db7dab4c47c031e945332be5a75f4bf68b23bcc  OneFormat-0.3.0-x64-Offline.exe
+5b669577739d707cf459a0bebae9d931a21dee0bf261c562a10e76ebfdf25219  OneFormat-0.3.1-x64-Offline.exe
 d389fb0892e98cbe8b4fcc784afdbffcfb6aeefcee266aef2460907cf1115c30  OneFormat-Promo.html
 e34ccc1801203d5c03bed47224a7269516ad79be650d08a89bc665117d65aa5a  OneFormat-Promo.mp4
