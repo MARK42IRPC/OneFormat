@@ -1,0 +1,24 @@
+name: Publish OneFormat 0.3.0
+on:
+  push:
+    branches: [release-files]
+    paths: ['.github/workflows/publish.yml', 'SHA256SUMS.txt']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'MARK42IRPC/OneFormat'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify payload and publish the tagged source release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: MARK42IRPC/OneFormat
+        run: |
+          set -eu
+          sha256sum -c SHA256SUMS.txt
+          gh release create v0.3.0 --verify-tag --title '一键格式 OneFormat v0.3.0 · Windows 离线版' --notes-file RELEASE.md OneFormat-0.3.0-x64-Offline.exe OneFormat-Promo.mp4 OneFormat-Promo.html SHA256SUMS.txt
