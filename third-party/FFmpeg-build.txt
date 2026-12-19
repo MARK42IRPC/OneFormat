@@ -42,9 +42,10 @@ experimental features     yes
 xmllint enabled           yes
 
 External libraries:
-libdav1d                libvpx                  libx265
-libmp3lame              libwebp                 zlib
-libopus                 libx264
+libaom                  libopencore_amrnb       libwebp
+libdav1d                libopus                 libx264
+libjxl                  libvorbis               libx265
+libmp3lame              libvpx                  zlib
 
 External libraries providing hardware acceleration:
 
@@ -56,79 +57,106 @@ Programs:
 ffmpeg                  ffprobe
 
 Enabled decoders:
-aac                     mp2                     pcm_u8
-aac_latm                mp2float                png
-ac3                     mp3                     prores
-adpcm_ima_wav           mp3float                rawvideo
-adpcm_ms                mpeg1video              tiff
-alac                    mpeg2video              truehd
-ape                     mpeg4                   vc1
-apng                    msmpeg4v2               vorbis
-bmp                     msmpeg4v3               vp8
-dca                     opus                    vp9
-dvvideo                 pcm_alaw                webp
-eac3                    pcm_f32le               wmalossless
-ffv1                    pcm_f64le               wmapro
-flac                    pcm_mulaw               wmav1
-flv                     pcm_s16be               wmav2
-h263                    pcm_s16le               wmv1
-h264                    pcm_s24be               wmv2
-hevc                    pcm_s24le               wmv3
-libdav1d                pcm_s32be
-mjpeg                   pcm_s32le
+aac                     libdav1d                pcm_s32le
+aac_latm                libjxl                  pcm_u8
+ac3                     mjpeg                   png
+adpcm_ima_wav           mp2                     prores
+adpcm_ms                mp2float                rawvideo
+alac                    mp3                     targa
+amrnb                   mp3float                tiff
+amrwb                   mpeg1video              truehd
+ape                     mpeg2video              vc1
+apng                    mpeg4                   vorbis
+bmp                     msmpeg4v2               vp8
+dca                     msmpeg4v3               vp9
+dds                     opus                    webp
+dvvideo                 pcm_alaw                wmalossless
+eac3                    pcm_f32le               wmapro
+ffv1                    pcm_f64le               wmav1
+flac                    pcm_mulaw               wmav2
+flv                     pcm_s16be               wmv1
+gif                     pcm_s16le               wmv2
+h263                    pcm_s24be               wmv3
+h264                    pcm_s24le
+hevc                    pcm_s32be
 
 Enabled encoders:
-aac                     libopus                 libx265
-bmp                     libvpx_vp9              mjpeg
-flac                    libwebp                 pcm_s16le
-libmp3lame              libx264                 png
+aac                     libmp3lame              mpeg1video
+ac3                     libopencore_amrnb       mpeg2video
+alac                    libopus                 mpeg4
+apng                    libvorbis               pcm_s16be
+bmp                     libvpx_vp9              pcm_s16le
+flac                    libwebp                 png
+gif                     libx264                 targa
+h263                    libx265                 tiff
+libaom_av1              mjpeg                   wmav2
+libjxl                  mp2                     wmv2
 
 Enabled hwaccels:
 
 Enabled parsers:
-aac                     h264                    opus
-aac_latm                hevc                    png
-ac3                     mjpeg                   vc1
-av1                     mlp                     vorbis
-bmp                     mpeg4video              vp8
-dca                     mpegaudio               vp9
-flac                    mpegvideo               webp
+aac                     gif                     mpegvideo
+aac_latm                h264                    opus
+ac3                     hevc                    png
+amr                     jpegxl                  vc1
+av1                     mjpeg                   vorbis
+bmp                     mlp                     vp8
+dca                     mpeg4video              vp9
+flac                    mpegaudio               webp
 
 Enabled demuxers:
-aac                     h264                    matroska
-ac3                     hevc                    mov
-aiff                    image2                  mp3
+aac                     h264                    image_webp_pipe
+ac3                     hevc                    matroska
+aiff                    ico                     mov
+amr                     image2                  mp3
 ape                     image2pipe              mpegps
 apng                    image_bmp_pipe          mpegts
-asf                     image_jpeg_pipe         mpegvideo
-avi                     image_png_pipe          ogg
-flac                    image_tiff_pipe         wav
-flv                     image_webp_pipe
+asf                     image_dds_pipe          mpegvideo
+avi                     image_jpeg_pipe         ogg
+flac                    image_jpegxl_pipe       wav
+flv                     image_png_pipe
+gif                     image_tiff_pipe
 
 Enabled muxers:
-flac                    mov                     opus
-image2                  mp3                     wav
-ipod                    mp4                     webm
-matroska                ogg
+ac3                     flv                     mp4
+adts                    gif                     mpeg1system
+aiff                    ico                     mpeg2vob
+amr                     image2                  mpegts
+apng                    ipod                    ogg
+asf                     latm                    opus
+avi                     matroska                tgp
+avif                    mov                     wav
+flac                    mp3                     webm
 
 Enabled protocols:
 file                    pipe
 
 Enabled filters:
-aformat                 fps                     scale
-anull                   hflip                   transpose
-aresample               null                    trim
-atrim                   pad                     vflip
-crop                    pan
-format                  rotate
+aformat                 fps                     rotate
+anull                   hflip                   scale
+aresample               null                    setsar
+asetpts                 pad                     split
+atrim                   palettegen              transpose
+crop                    paletteuse              trim
+format                  pan                     vflip
 
 Enabled bsfs:
 aac_adtstoasc           h264_mp4toannexb        vp9_superframe
 av1_frame_merge         hevc_mp4toannexb        vp9_superframe_split
-extract_extradata       pgs_frame_merge
+extract_extradata       pgs_frame_merge         vvc_mp4toannexb
 
 Enabled indevs:
 
 Enabled outdevs:
 
 License: GPL version 3 or later
+config.asm is unchanged
+libavutil/avconfig.h is unchanged
+libavcodec/codec_list.c is unchanged
+libavcodec/bsf_list.c is unchanged
+libavformat/demuxer_list.c is unchanged
+libavformat/muxer_list.c is unchanged
+libavdevice/indev_list.c is unchanged
+libavdevice/outdev_list.c is unchanged
+libavformat/protocol_list.c is unchanged
+ffbuild/config.sh is unchanged

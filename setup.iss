@@ -1,6 +1,10 @@
-#define Ver "0.4.0"
+#define Ver "0.5.0"
 #define Engine GetEnv("ONEFORMAT_ENGINE")
 [Setup]
+#ifdef SignedBuild
+SignTool=oneformat
+SignedUninstaller=yes
+#endif
 AppId=OneFormat.Desktop
 AppName=一键格式
 AppVersion={#Ver}
@@ -43,6 +47,9 @@ Source: "package\*"; DestDir: "{app}\package"; Flags: recursesubdirs ignoreversi
 Source: "{#Engine}\..\LICENSE"; DestDir: "{app}\Engine"; DestName: "COPYING.txt"; Flags: ignoreversion
 Source: "{#Engine}\ffmpeg.exe"; DestDir: "{app}\Engine"; Flags: ignoreversion
 Source: "{#Engine}\ffprobe.exe"; DestDir: "{app}\Engine"; Flags: ignoreversion
+Source: "{#Engine}\resvg.exe"; DestDir: "{app}\Engine"; Flags: ignoreversion
+Source: "{#Engine}\MAC.exe"; DestDir: "{app}\Engine"; Flags: ignoreversion
+Source: "{#Engine}\still.exe"; DestDir: "{app}\Engine"; Flags: ignoreversion
 Source: "{#Engine}\*.dll"; DestDir: "{app}\Engine"; Flags: ignoreversion
 Source: "{#Engine}\licenses\*"; DestDir: "{app}\Engine\licenses"; Flags: ignoreversion recursesubdirs
 [Icons]

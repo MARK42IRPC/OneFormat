@@ -43,8 +43,8 @@ struct ConversionPanel {
         for(int i=20;i<=27;++i){SendDlgItemMessage(h,i,CB_SETITEMHEIGHT,-1,px(26));SendDlgItemMessage(h,i,CB_SETITEMHEIGHT,0,px(25));}
         mask=0;
     }
-    void layout(const bool* fields,bool isVideo,bool isImage,bool extraction,bool muted,RECT* suggested=nullptr){
-        unsigned next=extraction?512:0;
+    void layout(const bool* fields,bool isVideo,bool isImage,bool extraction,bool muted,bool capture,bool animation,RECT* suggested=nullptr){
+        unsigned next=(extraction?512:0)|(capture?1024:0)|(animation?2048:0);
         for(int i=0;i<9;i++)if(fields[i])next|=1u<<i;
         if(mask==next&&!suggested){
             auto badge=rect(448,25,88,38);InvalidateRect(h,&badge,TRUE);
@@ -72,25 +72,34 @@ struct ConversionPanel {
         }
         place(10,88,47,350,22);
         int top=compact?78:86,dy=compact?34:42;
-        const int formatCols=cols+(image?1:0);
+        const int formatCols=cols+(image&&fields[3]?1:0);
         field(0,top+dy,0,formatCols);
         if(fields[1])field(1,top+dy,1,formatCols);
-        if(image)field(3,top+dy,cols,formatCols);
+        if(image&&fields[3])field(3,top+dy,cols,formatCols);
         int y=top+cardH+gap;
         if(video){
             int count=fields[2]?3:2;
             if(fields[2])field(2,y+dy,0,count);
             field(3,y+dy,count-2,count);field(4,y+dy,count-1,count);y+=cardH+gap;
         }
+        for(int id:{30,31,130,131})ShowWindow(GetDlgItem(h,id),SW_HIDE);
+        if(capture){
+            for(int i=0;i<(animation?2:1);++i){
+                int x=40+i*164,w=animation?148:476;
+                place(130+i,x,y+dy,w,20);place(30+i,x,y+dy+22,w,28);
+            }
+            if(animation)field(4,y+dy,2,3);
+            y+=cardH+gap;
+        }
         soundY=y;
-        if(!image){
-            if(video)place(28,412,y+(compact?7:11),103,22);
+        if(!image&&(fields[8]||fields[7])){
+            if(fields[8])place(28,412,y+(compact?7:11),103,22);
             const int count=fields[5]+fields[6]+fields[7];int col=0;
             for(int n=5;n<=7;n++)if(fields[n])field(n,y+dy,col++,count);
             y+=(mute?48:cardH)+gap;
         }
         sourceY=y;
-        place(29,40,y+12,471,23);
+        if(!capture)place(29,40,y+12,471,23);
         height=y+(compact?116:131);
         place(IDCANCEL,292,height-52,98,35);place(IDOK,402,height-52,132,35);
         const int w=px(556)+extraW,z=px(height)+extraH;
@@ -124,7 +133,7 @@ struct ConversionPanel {
             MoveToEx(dc,px(48-i*12),px(44-5*i),nullptr);LineTo(dc,px(48+i*12),px(44-5*i));LineTo(dc,px(48+i*6),px(44-11*i));
         }
         SelectObject(dc,old);DeleteObject(pen);
-        text(dc,rect(88,15,360,31),image?L"图片转换":video?L"视频转换":extracting?L"提取音频":L"音频转换",title,ink());
+        text(dc,rect(88,15,360,31),(mask&1024)?((mask&2048)?L"制作动图":L"视频截图"):image?L"图片转换":video?L"视频转换":extracting?L"提取音频":L"音频转换",title,ink());
         auto tint=highContrast?paper():RGB(227,235,255);
         round(dc,rect(450,28,84,32),tint,highContrast?ink():tint,16);
         text(dc,rect(450,28,84,32),target.c_str(),heading,highContrast?ink():accent(),DT_CENTER);
@@ -136,8 +145,10 @@ struct ConversionPanel {
         };
         group(top,cardH,image?L"格式与尺寸":L"输出设置",L"\uE713");
         if(video)group(top+cardH+gap,cardH,L"画面",L"\uE714");
-        if(!image)group(soundY,mute?48:cardH,L"音频",mute?L"\uE74F":L"\uE767");
+        if(mask&1024)group(top+cardH+gap,cardH,(mask&2048)?L"动图范围":L"截取一帧",L"\uE916");
+        if(!image&&(mask&384))group(soundY,mute?48:cardH,L"音频",mute?L"\uE74F":L"\uE767");
         round(dc,rect(22,sourceY,512,48),paper(),edge,10);
+        if(mask&1024)text(dc,rect(40,sourceY,476,48),L"仅保存新文件，原视频将保留",captionFont,subdued);
         text(dc,rect(24,height-52,257,35),L"保存到原目录  ·  重名自动编号",captionFont,subdued);
     }
     INT_PTR color(HWND child,HDC dc)const{

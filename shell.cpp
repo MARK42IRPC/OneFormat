@@ -100,11 +100,11 @@ struct Handler final:IShellExtInit,IContextMenu,Lifetime {
             SetMenuDefaultItem(menu.get(),1,TRUE);
             return attach(parent,menu,label);
         };
-        auto formats=[&](HMENU menu,initializer_list<const wchar_t*> list){
+        auto appendFormats=[&](HMENU menu,initializer_list<const wchar_t*> list){
             for(auto f:list){
                 wstring name=f;
                 for(auto& c:name)if(c>=L'a' && c<=L'z')c-=32;
-                if(name==L"PNG" || name==L"BMP" || name==L"WAV" || name==L"FLAC"){
+                if(formats::fixed(f)){
                     if(!choice(menu,name.c_str(),f,75))return false;
                 }else{
                     auto sub=popup();if(!sub)return false;
@@ -115,12 +115,23 @@ struct Handler final:IShellExtInit,IContextMenu,Lifetime {
             }
             return true;
         };
-        if(type==image){if(!formats(root.get(),{L"jpg",L"png",L"webp",L"bmp"}))return S_OK;}
-        else {
+        auto more=[&](HMENU menu,formats::List list){
+            auto sub=popup();return sub && appendFormats(sub.get(),list) && attach(menu,sub,L"更多格式");
+        };
+        if(type==image){
+            if(!appendFormats(root.get(),formats::images)||!more(root.get(),formats::moreImages))return S_OK;
+            if(!add(root.get(),L"动图转 MP4",L"mp4",75))return S_OK;
+        }else{
             auto extract=popup();
-            if(type==video && (!extract || !formats(root.get(),{L"mp4",L"mkv",L"mov",L"webm"})))return S_OK;
-            if(!formats(type==video?extract.get():root.get(),{L"mp3",L"m4a",L"wav",L"flac",L"opus"}))return S_OK;
-            if(type==video && !attach(root.get(),extract,L"提取音频"))return S_OK;
+            if(type==video && (!extract||!appendFormats(root.get(),formats::videos)))return S_OK;
+            HMENU sound=type==video?extract.get():root.get();
+            if(!appendFormats(sound,formats::audio)||!more(sound,formats::moreAudio))return S_OK;
+            if(type==video){
+                if(!attach(root.get(),extract,L"提取音频")||!more(root.get(),formats::moreVideos))return S_OK;
+                auto frames=popup();
+                if(!frames||!add(frames.get(),L"GIF 动图",L"gif",75)||!add(frames.get(),L"APNG 动图",L"apng",75)||
+                   !add(frames.get(),L"首帧 PNG",L"png",75)||!attach(root.get(),frames,L"动图与截图"))return S_OK;
+            }
         }
         AppendMenuW(root.get(),MF_SEPARATOR,0,nullptr);
         if(!add(root.get(),L"高级…",L"advanced",75))return S_OK;

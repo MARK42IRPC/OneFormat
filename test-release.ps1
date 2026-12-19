@@ -1,13 +1,14 @@
+param([string]$EngineDir="$PSScriptRoot\Engine\bin")
 $ErrorActionPreference='Stop'
-$exe=Join-Path $PSScriptRoot 'dist\OneFormat-0.4.0-x64-Offline.exe'
+$exe=Join-Path $PSScriptRoot 'dist\OneFormat-0.5.0-x64-Offline.exe'
 $dir=Join-Path $PSScriptRoot ('tests\offline-'+[guid]::NewGuid().ToString('N'))
-$engine=Join-Path $PSScriptRoot 'Engine\bin'
+$engine=(Resolve-Path $EngineDir).Path
 function Unpack {
  $p=Start-Process $exe -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /PAYLOADONLY=1 /DIR="'+$dir+'"') -Wait -PassThru
  if($p.ExitCode){throw "Extraction failed: $($p.ExitCode)"}
 }
 Unpack
-foreach($name in 'OneFormat.exe','OneFormatShell.dll','OneFormatModern.dll','OneFormatMenu.exe','package\AppxManifest.xml','Engine\ffmpeg.exe','Engine\ffprobe.exe'){
+foreach($name in 'OneFormat.exe','OneFormatShell.dll','OneFormatModern.dll','OneFormatMenu.exe','package\AppxManifest.xml','Engine\ffmpeg.exe','Engine\ffprobe.exe','Engine\resvg.exe','Engine\still.exe','Engine\MAC.exe'){
  $src=if($name.StartsWith('Engine')){Join-Path $engine (Split-Path $name -Leaf)}else{Join-Path $PSScriptRoot $name}
  if((Get-FileHash $src).Hash -ne (Get-FileHash (Join-Path $dir $name)).Hash){throw "Mismatched $name"}
 }
