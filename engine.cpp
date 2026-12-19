@@ -21,10 +21,12 @@ S tool(const wchar_t* name){
     wchar_t exe[32768];
     DWORD n=GetModuleFileNameW(nullptr,exe,32768);
     if(n && n<32768){
-        auto p=fs::path(exe).parent_path()/L"Engine"/name;
-        if(fs::is_regular_file(p)) return p.native();
+        auto dir=fs::path(exe).parent_path()/L"Engine";
+        auto development=dir/L"bin"/name;
+        if(fs::is_regular_file(development))return development.native();
+        return (dir/name).native();
     }
-    return S(LR"(C:\ffmpeg-2026-05-25-git-34dfa8bf2b-full_build\bin\)")+name;
+    throw std::runtime_error("Application path unavailable");
 }
 S utf8(const std::string& s){
     int n=MultiByteToWideChar(CP_UTF8,0,s.data(),(int)s.size(),nullptr,0);
@@ -122,7 +124,8 @@ struct Temp {
 };
 }
 
-S convert(const S& path,const Options& o,std::atomic_bool& cancel,std::function<void(int)> progress) try {
+S convert(const S& path,const Options& o,std::atomic_bool& cancel,std::function<void(int)> progress,S* published) try {
+    if(published)published->clear();
     if(cancel) return cancelled;
     if(path.empty() || path.find_first_of(L"\"*?")!=S::npos || path.find(L'\0')!=S::npos) return L"无效的文件路径";
     auto src=fs::absolute(path);
@@ -197,6 +200,7 @@ S convert(const S& path,const Options& o,std::atomic_bool& cancel,std::function<
         auto target=src.parent_path()/(src.stem().native()+suffix+L"."+f);
         if(cancel) return cancelled;
         if(MoveFileW(tmp.file.c_str(),target.c_str())){
+            if(published)*published=target.native();
             if(progress) progress(100);
             return {};
         }

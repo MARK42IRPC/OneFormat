@@ -1,4 +1,4 @@
-#define Ver "0.3.1"
+#define Ver "0.4.0"
 #define Engine GetEnv("ONEFORMAT_ENGINE")
 [Setup]
 AppId=OneFormat.Desktop
@@ -43,6 +43,8 @@ Source: "package\*"; DestDir: "{app}\package"; Flags: recursesubdirs ignoreversi
 Source: "{#Engine}\..\LICENSE"; DestDir: "{app}\Engine"; DestName: "COPYING.txt"; Flags: ignoreversion
 Source: "{#Engine}\ffmpeg.exe"; DestDir: "{app}\Engine"; Flags: ignoreversion
 Source: "{#Engine}\ffprobe.exe"; DestDir: "{app}\Engine"; Flags: ignoreversion
+Source: "{#Engine}\*.dll"; DestDir: "{app}\Engine"; Flags: ignoreversion
+Source: "{#Engine}\licenses\*"; DestDir: "{app}\Engine\licenses"; Flags: ignoreversion recursesubdirs
 [Icons]
 Name: "{userprograms}\一键格式"; Filename: "{app}\OneFormat.exe"; Check: not PayloadOnly
 [Code]

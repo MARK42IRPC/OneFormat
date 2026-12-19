@@ -12,7 +12,11 @@ using Files=std::vector<S>;
 const Files images{L"jpg",L"png",L"webp",L"bmp"}, videos{L"mp4",L"mkv",L"mov",L"webm"}, audio{L"mp3",L"m4a",L"wav",L"flac",L"opus"};
 #include "media.h"
 int kind(const S& ext){return media::extension(L"."+ext);}
+#include "recycle.h"
+#include "panel.h"
 struct Job {
+ ConversionPanel panel;
+ bool recycleSource=false; int kept=0; S warnings;
  Files paths,targets; Options o; std::atomic_bool cancel=false; std::thread worker;
  S errors; int failed=0;
 };
@@ -23,9 +27,20 @@ void choices(HWND h,int id,const Files& labels,int initial=0){
 int indexOf(HWND h,int id){return (int)SendDlgItemMessage(h,id,CB_GETCURSEL,0,0);}
 INT_PTR CALLBACK advanced(HWND h,UINT msg,WPARAM w,LPARAM l){
  auto* j=(Job*)GetWindowLongPtr(h,DWLP_USER);
+ RECT* suggested=nullptr;
+ if(j){
+  auto& panel=j->panel;
+  if(msg==WM_ERASEBKGND){panel.paint((HDC)w);return TRUE;}
+  if(msg==WM_CTLCOLORSTATIC||msg==WM_CTLCOLORBTN)return panel.color((HWND)l,(HDC)w);
+  if(msg==WM_NOTIFY&&panel.button((NMCUSTOMDRAW*)l)){
+   SetWindowLongPtr(h,DWLP_MSGRESULT,CDRF_SKIPDEFAULT);return TRUE;
+  }
+  if(msg==WM_DPICHANGED){suggested=(RECT*)l;panel.init(h,HIWORD(w));}
+ }
  if(msg==WM_INITDIALOG){
   j=(Job*)l; SetWindowLongPtr(h,DWLP_USER,l);
-  S title=j->paths.size()==1?j->paths.front():L"批量转换 · "+to_wstring(j->paths.size())+L" 个文件";
+  j->panel.init(h,GetDpiForWindow(h));
+  S title=j->paths.size()==1?fs::path(j->paths.front()).filename().wstring():L"批量转换 · "+to_wstring(j->paths.size())+L" 个文件";
   SetDlgItemText(h,10,title.c_str());
   Files labels=j->targets;
   for(auto& s:labels){for(auto& c:s)c=towupper(c);if(kind(s)==3 && j->targets.front()==L"mp4")s+=L"  ·  提取音频";}
@@ -35,16 +50,22 @@ INT_PTR CALLBACK advanced(HWND h,UINT msg,WPARAM w,LPARAM l){
   choices(h,24,{L"保持原始",L"24 fps",L"25 fps",L"30 fps",L"50 fps",L"60 fps"});
   choices(h,25,{L"跟随质量",L"64 kbps",L"128 kbps",L"192 kbps",L"256 kbps",L"320 kbps"});
   choices(h,26,{L"自动",L"44100 Hz",L"48000 Hz"});choices(h,27,{L"自动",L"单声道",L"立体声"});
- }else if(msg!=WM_COMMAND)return FALSE;
- if(LOWORD(w)==IDCANCEL && msg==WM_COMMAND){EndDialog(h,0);return TRUE;}
+ }else if(!suggested&&(msg!=WM_COMMAND||!j))return FALSE;
+ if(msg==WM_COMMAND&&LOWORD(w)==IDCANCEL){EndDialog(h,0);return TRUE;}
+ if(msg==WM_COMMAND&&LOWORD(w)!=IDOK&&LOWORD(w)!=28&&!(LOWORD(w)==20&&HIWORD(w)==CBN_SELCHANGE))return FALSE;
  auto& o=j->o; o.format=j->targets.at(indexOf(h,20));
  bool video=kind(o.format)==2,image=kind(o.format)==1;
  bool lossless=o.format==L"wav"||o.format==L"flac"||o.format==L"bmp"||o.format==L"png";
  o.mute=video&&IsDlgButtonChecked(h,28)==BST_CHECKED;
  bool sound=!image&&!o.mute;
  bool enabled[]={true,!lossless,video&&o.format!=L"webm",image||video,video,sound&&!lossless,sound&&o.format!=L"opus"&&o.format!=L"webm",sound,video};
- for(int i=1;i<=8;i++)EnableWindow(GetDlgItem(h,20+i),enabled[i]);
+ j->panel.target=o.format;
+ for(auto& c:j->panel.target)c=towupper(c);
+ j->panel.layout(enabled,video,image,!video&&!image&&j->targets.front()==L"mp4",o.mute,suggested);
+ if(msg==WM_COMMAND&&LOWORD(w)==20&&HIWORD(w)==CBN_SELCHANGE)CheckDlgButton(h,29,BST_UNCHECKED);
+ SetDlgItemText(h,29,!video&&!image&&j->targets.front()==L"mp4"?L"提取成功后将源视频移入回收站":L"转换成功后将源文件移入回收站");
  if(msg==WM_COMMAND&&LOWORD(w)==IDOK){
+  j->recycleSource=IsDlgButtonChecked(h,29)==BST_CHECKED;
   auto value=[&](int id,Files values){return enabled[id-20]?values.at(indexOf(h,id)):S{};};
   auto num=[&](int id){wchar_t text[64]{};GetDlgItemText(h,id,text,64);return enabled[id-20]?_wtoi(text):0;};
   o.quality=_wtoi(value(21,{L"100",L"90",L"75",L"50",L"25"}).c_str());if(!o.quality)o.quality=75;
@@ -59,11 +80,23 @@ INT_PTR CALLBACK progressDlg(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_INITDIALOG){
   j=(Job*)l;SetWindowLongPtr(h,DWLP_USER,l);
   j->worker=std::thread([j,h]{
+   const bool comReady=j->recycleSource&&SUCCEEDED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED));
    for(size_t i=0;i<j->paths.size()&&!j->cancel;i++){
     auto tick=[=](int p){PostMessage(h,Update,i,std::clamp(p,0,100));};tick(0);S err;
-    try{err=convert(j->paths[i],j->o,j->cancel,tick);}catch(...){err=L"无法处理此文件";}
+    try{
+     recycle::Source source;S published;
+     if(comReady)source.capture(j->paths[i]);
+     err=convert(j->paths[i],j->o,j->cancel,tick,&published);
+     if(j->recycleSource&&err.empty()&&!j->cancel){
+      recycle::File output;LARGE_INTEGER size{};
+      bool done=comReady&&!published.empty()&&output.open(published.c_str(),FILE_SHARE_READ)&&
+          GetFileSizeEx(output.h,&size)&&size.QuadPart>0&&recycle::send(source,j->cancel);
+      if(!done&&!j->cancel&&++j->kept<=4)j->warnings+=L"\n"+fs::path(j->paths[i]).filename().wstring();
+     }
+    }catch(...){err=L"无法处理此文件";}
     if(!err.empty()&&!j->cancel && ++j->failed<=4)j->errors+=L"\n\n"+fs::path(j->paths[i]).filename().wstring()+L"："+err.substr(0,400);
    }
+   if(comReady)CoUninitialize();
    PostMessage(h,Done,0,0);
   });return TRUE;
  }
@@ -87,7 +120,9 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,PWSTR,int){
   of.lpstrFile=buf.data();of.nMaxFile=(DWORD)buf.size();of.Flags=OFN_EXPLORER|OFN_ALLOWMULTISELECT|OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR;
   if(!GetOpenFileName(&of))return 0;S base=buf.data();auto p=buf.data()+base.size()+1;
   if(!*p)j.paths.push_back(base);else while(*p){j.paths.push_back((fs::path(base)/p).wstring());p+=wcslen(p)+1;}
- }else if(n>=4 && (S(args[1])==L"advanced"||kind(args[1])) && wcsspn(args[2],L"0123456789")==wcslen(args[2])){target=args[1];j.o.quality=_wtoi(args[2]);for(int i=3;i<n;i++)j.paths.emplace_back(args[i]);}
+ }else if(n>=4 && (S(args[1])==L"advanced"||kind(args[1])) && wcsspn(args[2],L"0123456789")==wcslen(args[2])){target=args[1];j.o.quality=_wtoi(args[2]);
+   j.recycleSource=n>=5&&target!=L"advanced"&&S(args[3])==L"--recycle-source";
+   for(int i=j.recycleSource?4:3;i<n;i++)j.paths.emplace_back(args[i]);}
  else for(int i=1;i<n;i++)j.paths.emplace_back(args[i]);
  LocalFree(args);
  int type=0;for(auto& path:j.paths){std::error_code ec;auto full=fs::absolute(path,ec);
@@ -98,7 +133,10 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,PWSTR,int){
  }
  if(type==1)j.targets=images;else{if(type==2)j.targets=videos;j.targets.insert(j.targets.end(),audio.begin(),audio.end());}
  if(target==L"advanced"){
-  INT_PTR result=DialogBoxParam(inst,MAKEINTRESOURCE(101),nullptr,advanced,(LPARAM)&j);if(result!=1)return result<0?error(L"无法打开高级转换"):0;
+  auto previous=SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+  INT_PTR result=DialogBoxParam(inst,MAKEINTRESOURCE(101),nullptr,advanced,(LPARAM)&j);
+  if(previous)SetThreadDpiAwarenessContext(previous);
+  if(result!=1)return result<0?error(L"无法打开高级转换"):0;
  }else{
   if(std::find(j.targets.begin(),j.targets.end(),target)==j.targets.end())return error(L"不支持的目标格式");j.o.format=target;
  }
@@ -109,5 +147,6 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,PWSTR,int){
   if(!IsDialogMessage(h,&m)){TranslateMessage(&m);DispatchMessage(&m);}
  }
  if(j.worker.joinable()){j.cancel=true;j.worker.join();}
- if(j.failed)return error(to_wstring(j.failed)+L" 个文件转换失败"+j.errors);return j.cancel?2:0;
+ if(j.kept)MessageBox(nullptr,(to_wstring(j.kept)+L" 个文件已转换，但无法确认源文件已移入回收站。请检查原目录和回收站。"+j.warnings).c_str(),L"一键格式",MB_ICONWARNING);
+ if(j.failed)return error(to_wstring(j.failed)+L" 个文件转换失败"+j.errors);return j.cancel?2:(j.kept?3:0);
 }

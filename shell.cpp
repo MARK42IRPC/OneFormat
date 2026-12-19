@@ -90,17 +90,27 @@ struct Handler final:IShellExtInit,IContextMenu,Lifetime {
             verbs.push_back(wstring(format)+L" "+to_wstring(quality));
             return !!AppendMenuW(menu,MF_STRING,id,label);
         };
+        auto choice=[&](HMENU parent,const wchar_t* label,const wchar_t* format,int quality){
+            auto menu=popup();if(!menu)return false;
+            const bool extracting=type==video && media::extension(wstring(L".")+format)==audio;
+            if(!AppendMenuW(menu.get(),MF_STRING|MF_DISABLED|MF_GRAYED,0,extracting?L"保留源视频？":L"保留源文件？") ||
+               !add(menu.get(),L"保留",format,quality) ||
+               !add(menu.get(),extracting?L"不保留（源视频移入回收站）":L"不保留（移入回收站）",format,quality))return false;
+            verbs.back()+=L" --recycle-source";
+            SetMenuDefaultItem(menu.get(),1,TRUE);
+            return attach(parent,menu,label);
+        };
         auto formats=[&](HMENU menu,initializer_list<const wchar_t*> list){
             for(auto f:list){
                 wstring name=f;
                 for(auto& c:name)if(c>=L'a' && c<=L'z')c-=32;
                 if(name==L"PNG" || name==L"BMP" || name==L"WAV" || name==L"FLAC"){
-                    if(!add(menu,name.c_str(),f,75))return false;
+                    if(!choice(menu,name.c_str(),f,75))return false;
                 }else{
                     auto sub=popup();if(!sub)return false;
-                    if(!add(sub.get(),L"感知无损",f,100) || !add(sub.get(),L"90%  高质量",f,90) ||
-                       !add(sub.get(),L"75%  均衡",f,75) || !add(sub.get(),L"50%  小体积",f,50) ||
-                       !add(sub.get(),L"25%  极限压缩",f,25) || !attach(menu,sub,name.c_str()))return false;
+                    if(!choice(sub.get(),L"感知无损",f,100) || !choice(sub.get(),L"90%  高质量",f,90) ||
+                       !choice(sub.get(),L"75%  均衡",f,75) || !choice(sub.get(),L"50%  小体积",f,50) ||
+                       !choice(sub.get(),L"25%  极限压缩",f,25) || !attach(menu,sub,name.c_str()))return false;
                 }
             }
             return true;

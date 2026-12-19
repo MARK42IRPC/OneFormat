@@ -2,8 +2,8 @@ param([string]$Compiler="$PSScriptRoot\.tools\Inno\ISCC.exe",[string]$EngineDir)
 $ErrorActionPreference='Stop'
 Push-Location $PSScriptRoot
 try {
- if(!$EngineDir){$EngineDir=Split-Path (Get-Command ffmpeg.exe -CommandType Application).Source}
- foreach($file in 'ffmpeg.exe','ffprobe.exe','..\LICENSE'){if(!(Test-Path -LiteralPath (Join-Path $EngineDir $file))){throw "Missing engine component $file"}}
+ if(!$EngineDir){$EngineDir=Join-Path $PSScriptRoot 'Engine\bin'}
+ foreach($file in 'ffmpeg.exe','ffprobe.exe','..\LICENSE','licenses\components.txt','avcodec-62.dll','avformat-62.dll'){if(!(Test-Path -LiteralPath (Join-Path $EngineDir $file))){throw "Missing engine component $file; build core first"}}
  if(!(Test-Path $Compiler)){throw 'Install Inno Setup 6.7.4 or supply -Compiler path to ISCC.exe'}
  if(!(Test-Path .tools)){New-Item .tools -ItemType Directory|Out-Null}
  $lang='.tools\ChineseSimplified.isl'

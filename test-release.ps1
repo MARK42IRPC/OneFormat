@@ -1,7 +1,7 @@
 $ErrorActionPreference='Stop'
-$exe=Join-Path $PSScriptRoot 'dist\OneFormat-0.3.1-x64-Offline.exe'
+$exe=Join-Path $PSScriptRoot 'dist\OneFormat-0.4.0-x64-Offline.exe'
 $dir=Join-Path $PSScriptRoot ('tests\offline-'+[guid]::NewGuid().ToString('N'))
-$engine=Split-Path (Get-Command ffmpeg.exe).Source
+$engine=Join-Path $PSScriptRoot 'Engine\bin'
 function Unpack {
  $p=Start-Process $exe -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /PAYLOADONLY=1 /DIR="'+$dir+'"') -Wait -PassThru
  if($p.ExitCode){throw "Extraction failed: $($p.ExitCode)"}
@@ -10,6 +10,9 @@ Unpack
 foreach($name in 'OneFormat.exe','OneFormatShell.dll','OneFormatModern.dll','OneFormatMenu.exe','package\AppxManifest.xml','Engine\ffmpeg.exe','Engine\ffprobe.exe'){
  $src=if($name.StartsWith('Engine')){Join-Path $engine (Split-Path $name -Leaf)}else{Join-Path $PSScriptRoot $name}
  if((Get-FileHash $src).Hash -ne (Get-FileHash (Join-Path $dir $name)).Hash){throw "Mismatched $name"}
+}
+foreach($dll in Get-ChildItem $engine -Filter *.dll){
+ if((Get-FileHash $dll.FullName).Hash -ne (Get-FileHash "$dir\Engine\$($dll.Name)").Hash){throw "Mismatched $($dll.Name)"}
 }
 if(!(Test-Path "$dir\Engine\COPYING.txt")){throw 'License missing'}
 Set-Content "$dir\user-note.txt" 'keep'
